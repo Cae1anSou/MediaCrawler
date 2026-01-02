@@ -109,7 +109,7 @@ class XiaoHongShuClient(AbstractApiClient, ProxyRefreshMixin):
         self.headers.update(headers)
         return self.headers
 
-    @retry(stop=stop_after_attempt(3), wait=wait_fixed(1))
+    @retry(stop=stop_after_attempt(20), wait=wait_fixed(2))
     async def request(self, method, url, **kwargs) -> Union[str, Any]:
         """
         Wrapper for httpx common request method, processes request response
@@ -131,10 +131,19 @@ class XiaoHongShuClient(AbstractApiClient, ProxyRefreshMixin):
 
         if response.status_code == 471 or response.status_code == 461:
             # someday someone maybe will bypass captcha
-            verify_type = response.headers["Verifytype"]
-            verify_uuid = response.headers["Verifyuuid"]
+            verify_type = response.headers.get("Verifytype", "unknown")
+            verify_uuid = response.headers.get("Verifyuuid", "unknown")
             msg = f"CAPTCHA appeared, request failed, Verifytype: {verify_type}, Verifyuuid: {verify_uuid}, Response: {response}"
             utils.logger.error(msg)
+            utils.logger.warn("!!! CAPTCHA DETECTED !!! Attempting to trigger CAPTCHA in browser...")
+            try:
+                await self.playwright_page.bring_to_front()
+                await self.playwright_page.goto("https://www.xiaohongshu.com/explore")
+            except Exception as e:
+                utils.logger.error(f"Failed to navigate browser: {e}")
+            
+            utils.logger.warn("!!! PLEASE CHECK BROWSER !!! Waiting 15s for you to solve the slide captcha manually...")
+            await asyncio.sleep(15)
             raise Exception(msg)
 
         if return_response:
