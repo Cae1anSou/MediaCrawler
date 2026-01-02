@@ -179,3 +179,9 @@ agent_zone
 debug_tools
 
 database/*.db
+
+# Personal local config (not to be committed)
+docker-compose.yml
+docker-compose.yaml
+*.sql
+check_progress.py
